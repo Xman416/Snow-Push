@@ -15,8 +15,9 @@ public class PlayerMovement : MonoBehaviour {
   private bool victoryTriggered;
   private Vector3Int currentCell;
   private readonly Stack<BoardSnapshot> undoHistory = new Stack<BoardSnapshot>();
+  Animator animator;
 
-  public float MoveDuration => moveDuration;
+    public float MoveDuration => moveDuration;
 
   private sealed class BoardSnapshot {
     public Vector3 PlayerPosition;
@@ -65,6 +66,7 @@ public class PlayerMovement : MonoBehaviour {
   private IEnumerator Start() {
     yield return null;
     CheckForVictory();
+    animator = GetComponent<Animator>();
   }
 
   private void Update() {
@@ -197,10 +199,15 @@ public class PlayerMovement : MonoBehaviour {
     List<SnowBlock> pushedSnowBlocks = null;
 
     if (pushedTile == null) {
-      if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
+            animator.SetBool("u", false);
+            animator.SetBool("d", false);
+            animator.SetBool("r", false);
+            animator.SetBool("l", false);
+            if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
         yield break;
       }
     } else {
+            animator.SetBool(DirectionToCharacter(direction)+"", true);
       if (!pushedTile.pushable() || IsTileMoving(pushedTile)) {
         yield break;
       }
