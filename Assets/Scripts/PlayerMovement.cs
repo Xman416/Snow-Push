@@ -10,11 +10,18 @@ public class PlayerMovement : MonoBehaviour {
   // Time in seconds to move between one grid position and the next.
   [SerializeField] private float moveDuration = 0.1f;
   [SerializeField] private Grid grid;
+  [SerializeField] private AudioClip undoClip;
+  [SerializeField] private AudioClip holeFillClip;
+  [SerializeField] private AudioClip snowMergeClip;
+  [SerializeField] private AudioClip pushClip;
+  [SerializeField] private AudioClip invalidMoveClip;
+  [SerializeField] private AudioClip winClip;
 
   private bool isMoving = false;
   private bool victoryTriggered;
   private Vector3Int currentCell;
   private readonly Stack<BoardSnapshot> undoHistory = new Stack<BoardSnapshot>();
+  private AudioSource audioSource;
 
   public float MoveDuration => moveDuration;
 
@@ -48,6 +55,13 @@ public class PlayerMovement : MonoBehaviour {
   }
 
   private void Awake() {
+    audioSource = GetComponent<AudioSource>();
+    if (audioSource == null) {
+      audioSource = gameObject.AddComponent<AudioSource>();
+    }
+    audioSource.playOnAwake = false;
+    audioSource.spatialBlend = 0f;
+
     if (grid == null) {
       grid = FindAnyObjectByType<Grid>();
     }
@@ -183,6 +197,7 @@ public class PlayerMovement : MonoBehaviour {
     }
 
     CheckForVictory();
+    PlaySound(undoClip);
   }
 
   // Smooth movement between grid positions.
@@ -198,10 +213,12 @@ public class PlayerMovement : MonoBehaviour {
 
     if (pushedTile == null) {
       if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
+        PlaySound(invalidMoveClip);
         yield break;
       }
     } else {
       if (!pushedTile.pushable() || IsTileMoving(pushedTile)) {
+        PlaySound(invalidMoveClip);
         yield break;
       }
 
@@ -218,6 +235,7 @@ public class PlayerMovement : MonoBehaviour {
 
         while (nextTile != null) {
           if (!nextTile.pushable() || IsTileMoving(nextTile)) {
+            PlaySound(invalidMoveClip);
             yield break;
           }
 
@@ -230,11 +248,13 @@ public class PlayerMovement : MonoBehaviour {
         if (landingHole != null) {
           holeSnowBlock = pushedChain[pushedChain.Count - 1] as SnowBlock;
           if (holeSnowBlock == null || !landingHole.CanAcceptSnowBlock(holeSnowBlock)) {
+            PlaySound(invalidMoveClip);
             yield break;
           }
         }
 
         if (IsCellBlocked(chainCell, pushedChain, landingHole)) {
+          PlaySound(invalidMoveClip);
           yield break;
         }
       }
@@ -284,17 +304,34 @@ public class PlayerMovement : MonoBehaviour {
       }
     }
 
-    if (mergeTarget != null && !mergeTarget.MergeFrom(pushedSnowBlock)) {
-      Debug.LogError("Snow block merge failed after a valid push.", mergeTarget);
+    bool snowMerged = false;
+    if (mergeTarget != null) {
+      snowMerged = mergeTarget.MergeFrom(pushedSnowBlock);
+      if (!snowMerged) {
+        Debug.LogError("Snow block merge failed after a valid push.", mergeTarget);
+      }
     }
 
-    if (landingHole != null && !landingHole.FillWithSnow(holeSnowBlock)) {
-      Debug.LogError("Snow block could not fill a hole after a valid push.", landingHole);
+    bool holeFilled = false;
+    if (landingHole != null) {
+      holeFilled = landingHole.FillWithSnow(holeSnowBlock);
+      if (!holeFilled) {
+        Debug.LogError("Snow block could not fill a hole after a valid push.", landingHole);
+      }
     }
 
     isMoving = false;
     undoHistory.Push(previousBoard);
     CheckForVictory();
+    if (!victoryTriggered) {
+      if (holeFilled) {
+        PlaySound(holeFillClip);
+      } else if (snowMerged) {
+        PlaySound(snowMergeClip);
+      } else if (pushedTile != null) {
+        PlaySound(pushClip);
+      }
+    }
   }
 
   private static char DirectionToCharacter(Vector3Int direction) {
@@ -400,10 +437,20 @@ public class PlayerMovement : MonoBehaviour {
     }
 
     victoryTriggered = true;
+    PlaySound(winClip);
     if (LevelManager.Instance != null) {
       LevelManager.Instance.UpdateLevelState(GameState.Victory);
     } else {
       Debug.LogWarning("All presents are on matching flags, but this scene has no LevelManager.", this);
     }
+  }
+
+  private void PlaySound(AudioClip clip) {
+    if (clip == null) {
+      Debug.LogError("PlayerMovement is missing an audio clip for a sound event.", this);
+      return;
+    }
+
+    audioSource.PlayOneShot(clip);
   }
 }
