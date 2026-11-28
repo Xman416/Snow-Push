@@ -3,7 +3,7 @@ using UnityEngine;
 
 public abstract class AboveTile : MonoBehaviour
 {
-    public abstract int isPushed();
+    public abstract void isPushed();
     public abstract Enum tileType();
     public abstract bool pushable();
     public abstract bool adjacent();

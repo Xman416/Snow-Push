@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class SnowBlock: MonoBehaviour
 {
-    int snowDensity;
+    public int snowDensity;
     
 
 }
