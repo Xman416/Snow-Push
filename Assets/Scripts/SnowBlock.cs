@@ -3,10 +3,7 @@ using UnityEngine;
 
 public class SnowBlock: AboveTile
 {
-<<<<<<< Updated upstream
     public int snowDensity;
-=======
-    int snowDensity;
     AboveTile uNeighbor;
     AboveTile dNeighbor;
     AboveTile lNeighbor;
