@@ -28,6 +28,14 @@ public class LevelManager : MonoBehaviour
     {
         Instance = this;
     }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
     private void Start()
     {
         UpdateLevelState(GameState.PlayerToMove);
