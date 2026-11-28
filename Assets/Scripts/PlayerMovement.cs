@@ -11,7 +11,10 @@ public class PlayerMovement : MonoBehaviour {
   [SerializeField] private Grid grid;
 
   private bool isMoving = false;
+  private bool victoryTriggered;
   private Vector3Int currentCell;
+
+  public float MoveDuration => moveDuration;
 
   private void Awake() {
     if (grid == null) {
@@ -28,9 +31,15 @@ public class PlayerMovement : MonoBehaviour {
     transform.position = grid.GetCellCenterWorld(currentCell);
   }
 
+  private IEnumerator Start() {
+    yield return null;
+    CheckForVictory();
+  }
+
   private void Update() {
     // Only process on move at a time.
-    if (!isMoving) {
+    if (!isMoving &&
+        (LevelManager.Instance == null || LevelManager.Instance.state != GameState.Victory)) {
       Keyboard keyboard = Keyboard.current;
       if (keyboard == null) {
         return;
@@ -61,18 +70,29 @@ public class PlayerMovement : MonoBehaviour {
 
   // Smooth movement between grid positions.
   private IEnumerator Move(Vector3Int direction) {
-    Vector3 startPosition = transform.position;
     Vector3Int destinationCell = currentCell + direction;
-    Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
+    PresentsLogic pushedPresent = FindPresentAtCell(destinationCell);
+    Vector3Int presentDestinationCell = destinationCell + direction;
 
-    if (IsBlocked(endPosition)) {
+    if (pushedPresent == null) {
+      if (IsCellBlocked(destinationCell)) {
+        yield break;
+      }
+    } else if (pushedPresent.IsMoving ||
+               !pushedPresent.pushable() ||
+               FindPresentAtCell(presentDestinationCell) != null ||
+               IsCellBlocked(presentDestinationCell)) {
       yield break;
     }
 
-    // Record that we're moving so we don't accept more input.
-    isMoving = true;
+    Vector3 startPosition = transform.position;
+    Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
 
-    // Smoothly move in the desired direction taking the required time.
+    isMoving = true;
+    if (pushedPresent != null) {
+      pushedPresent.isPushed(DirectionToCharacter(direction));
+    }
+
     float elapsedTime = 0;
     while (elapsedTime < moveDuration) {
       elapsedTime += Time.deltaTime;
@@ -81,22 +101,90 @@ public class PlayerMovement : MonoBehaviour {
       yield return null;
     }
 
-    // Make sure we end up exactly where we want.
     transform.position = endPosition;
     currentCell = destinationCell;
-
-    // We're no longer moving so we can accept another move input.
-    isMoving = false;
-  }
-
-  private bool IsBlocked(Vector3 position) {
-    Collider2D[] colliders = Physics2D.OverlapPointAll(position);
-    foreach (Collider2D hit in colliders) {
-      if (hit.transform != transform && !hit.transform.IsChildOf(transform)) {
-        return true;
+    if (pushedPresent != null) {
+      while (pushedPresent.IsMoving) {
+        yield return null;
       }
     }
 
+    isMoving = false;
+    CheckForVictory();
+  }
+
+  private static char DirectionToCharacter(Vector3Int direction) {
+    if (direction == Vector3Int.up) {
+      return 'u';
+    }
+    if (direction == Vector3Int.down) {
+      return 'd';
+    }
+    if (direction == Vector3Int.left) {
+      return 'l';
+    }
+    if (direction == Vector3Int.right) {
+      return 'r';
+    }
+
+    throw new System.ArgumentOutOfRangeException(nameof(direction), direction, "Expected a cardinal direction.");
+  }
+
+  private PresentsLogic FindPresentAtCell(Vector3Int cell) {
+    PresentsLogic[] presents = FindObjectsByType<PresentsLogic>();
+    foreach (PresentsLogic present in presents) {
+      if (grid.WorldToCell(present.transform.position) == cell) {
+        return present;
+      }
+    }
+
+    return null;
+  }
+
+  private bool IsCellBlocked(Vector3Int cell) {
+    Vector3 position = grid.GetCellCenterWorld(cell);
+    Vector3 cellWidth = grid.transform.TransformVector(new Vector3(grid.cellSize.x, 0f, 0f));
+    Vector3 cellHeight = grid.transform.TransformVector(new Vector3(0f, grid.cellSize.y, 0f));
+    Vector2 checkSize = new Vector2(cellWidth.magnitude, cellHeight.magnitude) * 0.9f;
+    Collider2D[] colliders = Physics2D.OverlapBoxAll(
+      position,
+      checkSize,
+      grid.transform.eulerAngles.z);
+    foreach (Collider2D hit in colliders) {
+      if (hit.transform == transform || hit.transform.IsChildOf(transform) ||
+          hit.GetComponentInParent<PresentsLogic>() != null ||
+          hit.GetComponentInParent<FlagLogic>() != null) {
+        continue;
+      }
+
+      return true;
+    }
+
     return false;
+  }
+
+  private void CheckForVictory() {
+    PresentsLogic[] presents = FindObjectsByType<PresentsLogic>();
+    if (presents.Length == 0) {
+      return;
+    }
+
+    foreach (PresentsLogic present in presents) {
+      if (!present.IsOnMatchingFlag(grid)) {
+        victoryTriggered = false;
+        return;
+      }
+    }
+
+    if (victoryTriggered) {
+      return;
+    }
+
+    victoryTriggered = true;
+    if (LevelManager.Instance != null) {
+      LevelManager.Instance.UpdateLevelState(GameState.Victory);
+    } else {
+      Debug.LogWarning("All presents are on matching flags, but this scene has no LevelManager.", this);
+    }
   }
 }

@@ -5,10 +5,28 @@ public class HoleBehaviour : MonoBehaviour
     private const int RequiredSnowDensity = 3;
 
     public bool full = false;
+    [SerializeField] private Grid grid;
 
     private SnowBlock filledSnowBlock;
     private bool holeWasActive;
     private bool snowBlockWasActive;
+
+    private void Awake()
+    {
+        if (grid == null)
+        {
+            grid = FindAnyObjectByType<Grid>();
+        }
+
+        if (grid == null)
+        {
+            Debug.LogError("HoleBehaviour requires a Grid in the scene.", this);
+            return;
+        }
+
+        Vector3Int currentCell = grid.WorldToCell(transform.position);
+        transform.position = grid.GetCellCenterWorld(currentCell);
+    }
 
     public bool CanAcceptSnowBlock(SnowBlock snowBlock)
     {
