@@ -1,18 +1,33 @@
-using Unity.VisualScripting;
+using System.Collections;
 using UnityEngine;
 
-public class SnowBlock: AboveTile
+public class SnowBlock : AboveTile
 {
-    public int snowDensity;
+    private const float DarkeningPerDensity = 0.08f;
+
+    [Range(1, 3)] public int snowDensity = 1;
     [SerializeField] private Grid grid;
 
-    AboveTile uNeighbor;
-    AboveTile dNeighbor;
-    AboveTile lNeighbor;
-    AboveTile rNeighbor;
+    private SpriteRenderer spriteRenderer;
+    private Color originalColor;
+    private bool isMoving;
+
+    public bool IsMoving => isMoving;
 
     private void Awake()
     {
+        snowDensity = Mathf.Clamp(snowDensity, 1, 3);
+        spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (spriteRenderer != null)
+        {
+            originalColor = spriteRenderer.color;
+            UpdateAppearance();
+        }
+        else
+        {
+            Debug.LogWarning("SnowBlock has no SpriteRenderer to show its density.", this);
+        }
+
         if (grid == null)
         {
             grid = FindAnyObjectByType<Grid>();
@@ -21,6 +36,7 @@ public class SnowBlock: AboveTile
         if (grid == null)
         {
             Debug.LogError("SnowBlock requires a Grid in the scene.", this);
+            enabled = false;
             return;
         }
 
@@ -30,82 +46,86 @@ public class SnowBlock: AboveTile
 
     public override void isPushed(char direction)
     {
-        if (direction == 'u')
+        if (isMoving)
         {
-            if (uNeighbor == null)
-            {
-                //mOVE
-            }
-            if (uNeighbor.tileType() == tileTypes.Snow)
-            {
-                SnowBlock uSnowNeighbor = uNeighbor as SnowBlock;
-                if (uSnowNeighbor.snowDensity < 3)
-                {
-                    uSnowNeighbor.snowDensity = uSnowNeighbor.snowDensity + snowDensity;
-                    gameObject.SetActive(false);
-                    return;
-                }
-            }
-            uNeighbor.isPushed('u');
-
+            return;
         }
-        if (direction == 'd')
+
+        Vector3Int offset;
+        switch (char.ToLowerInvariant(direction))
         {
-            if (dNeighbor == null)
-            {
-                //mOVE
-            }
-            if (dNeighbor.tileType() == tileTypes.Snow)
-            {
-                SnowBlock dSnowNeighbor = dNeighbor as SnowBlock;
-                if (dSnowNeighbor.snowDensity < 3)
-                {
-                    dSnowNeighbor.snowDensity = dSnowNeighbor.snowDensity + snowDensity;
-                    gameObject.SetActive(false);
-                    return;
-                }
-            }
-            dNeighbor.isPushed('d');
-
+            case 'u':
+                offset = Vector3Int.up;
+                break;
+            case 'd':
+                offset = Vector3Int.down;
+                break;
+            case 'l':
+                offset = Vector3Int.left;
+                break;
+            case 'r':
+                offset = Vector3Int.right;
+                break;
+            default:
+                Debug.LogError($"Invalid snow block push direction '{direction}'. Use U, D, L, or R.", this);
+                return;
         }
-        if (direction == 'l')
+
+        PlayerMovement player = FindAnyObjectByType<PlayerMovement>();
+        float moveDuration = player != null ? player.MoveDuration : 0.1f;
+        StartCoroutine(Move(offset, moveDuration));
+    }
+
+    private IEnumerator Move(Vector3Int offset, float moveDuration)
+    {
+        isMoving = true;
+        Vector3 startPosition = transform.position;
+        Vector3Int destinationCell = grid.WorldToCell(startPosition) + offset;
+        Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
+        float elapsedTime = 0f;
+
+        while (elapsedTime < moveDuration)
         {
-            if (lNeighbor == null)
-            {
-                //mOVE
-            }
-            if (lNeighbor.tileType() == tileTypes.Snow)
-            {
-                SnowBlock lSnowNeighbor = lNeighbor as SnowBlock;
-                if (lSnowNeighbor.snowDensity < 3)
-                {
-                    lSnowNeighbor.snowDensity = lSnowNeighbor.snowDensity + snowDensity;
-                    gameObject.SetActive(false);
-                    return;
-                }
-            }
-            lNeighbor.isPushed('l');
-
+            elapsedTime += Time.deltaTime;
+            transform.position = Vector3.Lerp(startPosition, endPosition, elapsedTime / moveDuration);
+            yield return null;
         }
-        if (direction == 'r')
+
+        transform.position = endPosition;
+        isMoving = false;
+    }
+
+    public bool CanMergeWith(SnowBlock other)
+    {
+        return other != null && other != this && snowDensity + other.snowDensity <= 3;
+    }
+
+    public bool MergeFrom(SnowBlock other)
+    {
+        if (!CanMergeWith(other))
         {
-            if (rNeighbor == null)
-            {
-                //mOVE
-            }
-            if (rNeighbor.tileType() == tileTypes.Snow)
-            {
-                SnowBlock rSnowNeighbor = rNeighbor as SnowBlock;
-                if (rSnowNeighbor.snowDensity < 3)
-                {
-                    rSnowNeighbor.snowDensity = rSnowNeighbor.snowDensity + snowDensity;
-                    gameObject.SetActive(false);
-                    return;
-                }
-            }
-            rNeighbor.isPushed('r');
-
+            return false;
         }
+
+        snowDensity = Mathf.Min(3, snowDensity + other.snowDensity);
+        UpdateAppearance();
+        other.gameObject.SetActive(false);
+        return true;
+    }
+
+    private void UpdateAppearance()
+    {
+        if (spriteRenderer == null)
+        {
+            return;
+        }
+
+        float shade = 1f - (Mathf.Clamp(snowDensity, 1, 3) - 1) * DarkeningPerDensity;
+        Color color = originalColor;
+        color.r *= shade;
+        color.g *= shade;
+        color.b *= shade;
+        spriteRenderer.color = color;
     }
 
     public override bool pushable()
@@ -116,20 +136,5 @@ public class SnowBlock: AboveTile
     public override AboveTile.tileTypes tileType()
     {
         return tileTypes.Snow;
-    }
-
-    public bool adjacent()
-    {
-        PlayerMovement player = FindAnyObjectByType<PlayerMovement>();
-        Grid grid = FindAnyObjectByType<Grid>();
-        if (player == null || grid == null)
-        {
-            return false;
-        }
-
-        Vector3Int playerCell = grid.WorldToCell(player.transform.position);
-        Vector3Int snowCell = grid.WorldToCell(transform.position);
-        Vector3Int difference = playerCell - snowCell;
-        return Mathf.Abs(difference.x) + Mathf.Abs(difference.y) == 1 && difference.z == 0;
     }
 }
