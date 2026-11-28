@@ -194,7 +194,7 @@ public class PlayerMovement : MonoBehaviour {
     SnowBlock mergeTarget = null;
     SnowBlock holeSnowBlock = null;
     HoleBehaviour landingHole = null;
-    List<SnowBlock> pushedSnowBlocks = null;
+    List<AboveTile> pushedChain = null;
 
     if (pushedTile == null) {
       if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
@@ -206,67 +206,35 @@ public class PlayerMovement : MonoBehaviour {
       }
 
       AboveTile tileBeyond = FindTileAtCell(pushedDestinationCell);
-      HoleBehaviour holeBeyond = FindHoleAtCell(pushedDestinationCell);
-      if (pushedSnowBlock != null && tileBeyond is SnowBlock targetSnowBlock) {
-        if (IsTileMoving(targetSnowBlock)) {
-          yield break;
-        }
-
-        if (targetSnowBlock.CanMergeWith(pushedSnowBlock)) {
-          mergeTarget = targetSnowBlock;
-        } else {
-          pushedSnowBlocks = new List<SnowBlock> { pushedSnowBlock };
-          SnowBlock nextSnowBlock = targetSnowBlock;
-          Vector3Int chainCell = pushedDestinationCell;
-
-          while (nextSnowBlock != null) {
-            if (IsTileMoving(nextSnowBlock)) {
-              yield break;
-            }
-
-            pushedSnowBlocks.Add(nextSnowBlock);
-            chainCell += direction;
-
-            AboveTile nextTile = FindTileAtCell(chainCell);
-            if (nextTile is SnowBlock nextBlock) {
-              nextSnowBlock = nextBlock;
-              continue;
-            }
-
-            if (nextTile != null) {
-              yield break;
-            }
-
-            landingHole = FindHoleAtCell(chainCell);
-            if (landingHole != null) {
-              holeSnowBlock = pushedSnowBlocks[pushedSnowBlocks.Count - 1];
-              if (!landingHole.CanAcceptSnowBlock(holeSnowBlock)) {
-                yield break;
-              }
-            }
-
-            if (IsCellBlocked(chainCell, ignoredHole: landingHole)) {
-              yield break;
-            }
-
-            break;
-          }
-        }
+      if (pushedSnowBlock != null &&
+          tileBeyond is SnowBlock targetSnowBlock &&
+          !IsTileMoving(targetSnowBlock) &&
+          targetSnowBlock.CanMergeWith(pushedSnowBlock)) {
+        mergeTarget = targetSnowBlock;
       } else {
-        if (tileBeyond != null) {
-          yield break;
-        }
+        pushedChain = new List<AboveTile> { pushedTile };
+        Vector3Int chainCell = pushedDestinationCell;
+        AboveTile nextTile = tileBeyond;
 
-        if (holeBeyond != null) {
-          if (pushedSnowBlock == null || !holeBeyond.CanAcceptSnowBlock(pushedSnowBlock)) {
+        while (nextTile != null) {
+          if (!nextTile.pushable() || IsTileMoving(nextTile)) {
             yield break;
           }
 
-          landingHole = holeBeyond;
-          holeSnowBlock = pushedSnowBlock;
+          pushedChain.Add(nextTile);
+          chainCell += direction;
+          nextTile = FindTileAtCell(chainCell);
         }
 
-        if (IsCellBlocked(pushedDestinationCell, pushedTile, landingHole)) {
+        landingHole = FindHoleAtCell(chainCell);
+        if (landingHole != null) {
+          holeSnowBlock = pushedChain[pushedChain.Count - 1] as SnowBlock;
+          if (holeSnowBlock == null || !landingHole.CanAcceptSnowBlock(holeSnowBlock)) {
+            yield break;
+          }
+        }
+
+        if (IsCellBlocked(chainCell, pushedChain, landingHole)) {
           yield break;
         }
       }
@@ -277,9 +245,9 @@ public class PlayerMovement : MonoBehaviour {
     Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
 
     isMoving = true;
-    if (pushedSnowBlocks != null) {
-      foreach (SnowBlock snowBlock in pushedSnowBlocks) {
-        snowBlock.isPushed(DirectionToCharacter(direction));
+    if (pushedChain != null) {
+      foreach (AboveTile tile in pushedChain) {
+        tile.isPushed(DirectionToCharacter(direction));
       }
     } else if (pushedTile != null && mergeTarget == null) {
       pushedTile.isPushed(DirectionToCharacter(direction));
@@ -295,21 +263,21 @@ public class PlayerMovement : MonoBehaviour {
 
     transform.position = endPosition;
     currentCell = destinationCell;
-    if (pushedSnowBlocks != null) {
-      bool snowBlockIsMoving;
+    if (pushedChain != null) {
+      bool tileIsMoving;
       do {
-        snowBlockIsMoving = false;
-        foreach (SnowBlock snowBlock in pushedSnowBlocks) {
-          if (snowBlock.IsMoving) {
-            snowBlockIsMoving = true;
+        tileIsMoving = false;
+        foreach (AboveTile tile in pushedChain) {
+          if (IsTileMoving(tile)) {
+            tileIsMoving = true;
             break;
           }
         }
 
-        if (snowBlockIsMoving) {
+        if (tileIsMoving) {
           yield return null;
         }
-      } while (snowBlockIsMoving);
+      } while (tileIsMoving);
     } else if (pushedTile != null && mergeTarget == null) {
       while (IsTileMoving(pushedTile)) {
         yield return null;
@@ -389,7 +357,7 @@ public class PlayerMovement : MonoBehaviour {
 
   private bool IsCellBlocked(
     Vector3Int cell,
-    AboveTile ignoredTile = null,
+    ICollection<AboveTile> ignoredTiles = null,
     HoleBehaviour ignoredHole = null) {
     Vector3 position = grid.GetCellCenterWorld(cell);
     Vector3 cellWidth = grid.transform.TransformVector(new Vector3(grid.cellSize.x, 0f, 0f));
@@ -400,9 +368,10 @@ public class PlayerMovement : MonoBehaviour {
       checkSize,
       grid.transform.eulerAngles.z);
     foreach (Collider2D hit in colliders) {
+      AboveTile hitTile = hit.GetComponentInParent<AboveTile>();
       if (hit.transform == transform || hit.transform.IsChildOf(transform) ||
           hit.GetComponentInParent<FlagLogic>() != null ||
-          (ignoredTile != null && hit.GetComponentInParent<AboveTile>() == ignoredTile) ||
+          (ignoredTiles != null && hitTile != null && ignoredTiles.Contains(hitTile)) ||
           (ignoredHole != null && hit.GetComponentInParent<HoleBehaviour>() == ignoredHole)) {
         continue;
       }
