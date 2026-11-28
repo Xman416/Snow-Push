@@ -50,6 +50,12 @@ MonoBehaviour:
   isRepeatedMovement: 0
   moveDuration: 0.1
   grid: {fileID: 0}
+  undoClip: {fileID: 8300000, guid: a7048ba56453d564fbf159b32e7b6588, type: 3}
+  holeFillClip: {fileID: 8300000, guid: a5a3978f859544949a734e402325ed39, type: 3}
+  snowMergeClip: {fileID: 8300000, guid: 487d08fa68d738e43a6062e8508bcb07, type: 3}
+  pushClip: {fileID: 8300000, guid: 0800dbf4b140d194c8aae39992694ae7, type: 3}
+  invalidMoveClip: {fileID: 8300000, guid: 26db1658548c5834bb844880cf7bf6df, type: 3}
+  winClip: {fileID: 8300000, guid: f4372afcecd5070458a517c5d9d50aeb, type: 3}
 --- !u!58 &4248735346336020585
 CircleCollider2D:
   m_ObjectHideFlags: 0
