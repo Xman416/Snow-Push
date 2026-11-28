@@ -113,6 +113,12 @@ public class SnowBlock : AboveTile
         return true;
     }
 
+    public void RestoreDensity(int density)
+    {
+        snowDensity = Mathf.Clamp(density, 1, 3);
+        UpdateAppearance();
+    }
+
     private void UpdateAppearance()
     {
         if (spriteRenderer == null)
