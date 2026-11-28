@@ -3,17 +3,31 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
-public class GridMovement : MonoBehaviour {
+public class PlayerMovement : MonoBehaviour {
   // Allows you to hold down a key for movement.
   [SerializeField] private bool isRepeatedMovement = false;
   // Time in seconds to move between one grid position and the next.
   [SerializeField] private float moveDuration = 0.1f;
-  // The size of the grid
-  [SerializeField] private float gridSize = 1f;
+  [SerializeField] private Grid grid;
 
   private bool isMoving = false;
+  private Vector3Int currentCell;
 
-  // Update is called once per frame
+  private void Awake() {
+    if (grid == null) {
+      grid = FindAnyObjectByType<Grid>();
+    }
+
+    if (grid == null) {
+      Debug.LogError("PlayerMovement requires a Grid in the scene.", this);
+      enabled = false;
+      return;
+    }
+
+    currentCell = grid.WorldToCell(transform.position);
+    transform.position = grid.GetCellCenterWorld(currentCell);
+  }
+
   private void Update() {
     // Only process on move at a time.
     if (!isMoving) {
@@ -34,39 +48,55 @@ public class GridMovement : MonoBehaviour {
 
       // If the input function is active, move in the appropriate direction.
       if (inputFunction(keyboard.upArrowKey) || inputFunction(keyboard.wKey)) {
-        StartCoroutine(Move(Vector2.up));
+        StartCoroutine(Move(Vector3Int.up));
       } else if (inputFunction(keyboard.downArrowKey) || inputFunction(keyboard.sKey)) {
-        StartCoroutine(Move(Vector2.down));
+        StartCoroutine(Move(Vector3Int.down));
       } else if (inputFunction(keyboard.leftArrowKey) || inputFunction(keyboard.aKey)) {
-        StartCoroutine(Move(Vector2.left));
+        StartCoroutine(Move(Vector3Int.left));
       } else if (inputFunction(keyboard.rightArrowKey) || inputFunction(keyboard.dKey)) {
-        StartCoroutine(Move(Vector2.right));
+        StartCoroutine(Move(Vector3Int.right));
       }
     }
   }
 
   // Smooth movement between grid positions.
-  private IEnumerator Move(Vector2 direction) {
+  private IEnumerator Move(Vector3Int direction) {
+    Vector3 startPosition = transform.position;
+    Vector3Int destinationCell = currentCell + direction;
+    Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
+
+    if (IsBlocked(endPosition)) {
+      yield break;
+    }
+
     // Record that we're moving so we don't accept more input.
     isMoving = true;
-
-    // Make a note of where we are and where we are going.
-    Vector2 startPosition = transform.position;
-    Vector2 endPosition = startPosition + (direction * gridSize);
 
     // Smoothly move in the desired direction taking the required time.
     float elapsedTime = 0;
     while (elapsedTime < moveDuration) {
       elapsedTime += Time.deltaTime;
       float percent = elapsedTime / moveDuration;
-      transform.position = Vector2.Lerp(startPosition, endPosition, percent);
+      transform.position = Vector3.Lerp(startPosition, endPosition, percent);
       yield return null;
     }
 
     // Make sure we end up exactly where we want.
     transform.position = endPosition;
+    currentCell = destinationCell;
 
     // We're no longer moving so we can accept another move input.
     isMoving = false;
+  }
+
+  private bool IsBlocked(Vector3 position) {
+    Collider2D[] colliders = Physics2D.OverlapPointAll(position);
+    foreach (Collider2D hit in colliders) {
+      if (hit.transform != transform && !hit.transform.IsChildOf(transform)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }
