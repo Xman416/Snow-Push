@@ -21,13 +21,10 @@ public class PlayerMovement : MonoBehaviour {
   private bool victoryTriggered;
   private Vector3Int currentCell;
   private readonly Stack<BoardSnapshot> undoHistory = new Stack<BoardSnapshot>();
-<<<<<<< HEAD
-  Animator animator;
-=======
+  private Animator animator;
   private AudioSource audioSource;
->>>>>>> d1fa7842057a7b6d7c6dde38da706cc2667ef8cc
 
-    public float MoveDuration => moveDuration;
+  public float MoveDuration => moveDuration;
 
   private sealed class BoardSnapshot {
     public Vector3 PlayerPosition;
@@ -217,20 +214,22 @@ public class PlayerMovement : MonoBehaviour {
     List<AboveTile> pushedChain = null;
 
     if (pushedTile == null) {
-<<<<<<< HEAD
-            animator.SetBool("u", false);
-            animator.SetBool("d", false);
-            animator.SetBool("r", false);
-            animator.SetBool("l", false);
-            if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
-=======
+      if (animator != null) {
+        animator.SetBool("u", false);
+        animator.SetBool("d", false);
+        animator.SetBool("r", false);
+        animator.SetBool("l", false);
+      }
+
       if (FindHoleAtCell(destinationCell) != null || IsCellBlocked(destinationCell)) {
         PlaySound(invalidMoveClip);
->>>>>>> d1fa7842057a7b6d7c6dde38da706cc2667ef8cc
         yield break;
       }
     } else {
-            animator.SetBool(DirectionToCharacter(direction)+"", true);
+      if (animator != null) {
+        animator.SetBool(DirectionToCharacter(direction).ToString(), true);
+      }
+
       if (!pushedTile.pushable() || IsTileMoving(pushedTile)) {
         PlaySound(invalidMoveClip);
         yield break;
