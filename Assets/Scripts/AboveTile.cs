@@ -8,7 +8,7 @@ public abstract class AboveTile : MonoBehaviour
     public abstract bool pushable();
     public abstract bool adjacent();
 
-    public enum BlockType
+    public enum tileTypes
     {
         Snow,
         Player,
