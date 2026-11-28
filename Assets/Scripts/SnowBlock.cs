@@ -10,19 +10,31 @@ public class SnowBlock: AboveTile
     AboveTile rNeighbor;
     public override void isPushed(char direction)
     {
-       if(direction == 'u')
+        if (direction == 'u')
         {
+            if (uNeighbor == null)
+            {
+                //mOVE
+            }
             if (uNeighbor.tileType() == tileTypes.Snow)
             {
                 SnowBlock uSnowNeighbor = uNeighbor as SnowBlock;
-                uSnowNeighbor.snowDensity = uSnowNeighbor.snowDensity + snowDensity;
-                gameObject.SetActive(false);
+                if (uSnowNeighbor.snowDensity < 3)
+                {
+                    uSnowNeighbor.snowDensity = uSnowNeighbor.snowDensity + snowDensity;
+                    gameObject.SetActive(false);
+                    return;
+                }
             }
             uNeighbor.isPushed('u');
 
         }
         if (direction == 'd')
         {
+            if (dNeighbor == null)
+            {
+                //mOVE
+            }
             if (dNeighbor.tileType() == tileTypes.Snow)
             {
                 SnowBlock dSnowNeighbor = dNeighbor as SnowBlock;
@@ -33,11 +45,47 @@ public class SnowBlock: AboveTile
                     return;
                 }
             }
-            dNeighbor.isPushed('u');
+            dNeighbor.isPushed('d');
+
+        }
+        if (direction == 'l')
+        {
+            if (lNeighbor == null)
+            {
+                //mOVE
+            }
+            if (lNeighbor.tileType() == tileTypes.Snow)
+            {
+                SnowBlock lSnowNeighbor = lNeighbor as SnowBlock;
+                if (lSnowNeighbor.snowDensity < 3)
+                {
+                    lSnowNeighbor.snowDensity = lSnowNeighbor.snowDensity + snowDensity;
+                    gameObject.SetActive(false);
+                    return;
+                }
+            }
+            lNeighbor.isPushed('l');
+
+        }
+        if (direction == 'r')
+        {
+            if (rNeighbor == null)
+            {
+                //mOVE
+            }
+            if (rNeighbor.tileType() == tileTypes.Snow)
+            {
+                SnowBlock rSnowNeighbor = rNeighbor as SnowBlock;
+                if (rSnowNeighbor.snowDensity < 3)
+                {
+                    rSnowNeighbor.snowDensity = rSnowNeighbor.snowDensity + snowDensity;
+                    gameObject.SetActive(false);
+                    return;
+                }
+            }
+            rNeighbor.isPushed('r');
 
         }
     }
->>>>>>> Stashed changes
-    
 
 }
