@@ -13,6 +13,8 @@ public class PresentsLogic : AboveTile
 {
     [SerializeField] private GiftColour presentColour;
     [SerializeField] private Grid grid;
+    [SerializeField] private Sprite[] sprites;
+    private SpriteRenderer spriteRenderer;
 
     private bool isMoving;
     private bool oncorrectflag;
@@ -22,6 +24,8 @@ public class PresentsLogic : AboveTile
 
     private void Awake()
     {
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        UpdateSprite();
         if (grid == null)
         {
             grid = FindAnyObjectByType<Grid>();
@@ -120,8 +124,24 @@ public class PresentsLogic : AboveTile
         return tileTypes.Presents;
     }
 
+    public void ChangePresentType(GiftColour colour)
+    {
+        this.presentColour = colour;
+        UpdateSprite();
+    }
+
     public override bool pushable()
     {
         return true;
+    }
+    private void UpdateSprite()
+    {
+        if (spriteRenderer == null || sprites == null || sprites.Length == 0)
+            return;
+
+        if ((int) presentColour >= 0 && (int) presentColour <= 4)
+        {
+            spriteRenderer.sprite = sprites[(int) presentColour];
+        }
     }
 }

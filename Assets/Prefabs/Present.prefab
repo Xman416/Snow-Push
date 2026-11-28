@@ -48,6 +48,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PresentsLogic
   presentColour: 0
   grid: {fileID: 0}
+  sprites:
+  - {fileID: 6960134143634576534, guid: 42a379dd33c9fc7409285870b2843faf, type: 3}
+  - {fileID: -8204610793621785886, guid: 42a379dd33c9fc7409285870b2843faf, type: 3}
+  - {fileID: 1586368550305013850, guid: 42a379dd33c9fc7409285870b2843faf, type: 3}
+  - {fileID: 4037605948601641337, guid: 42a379dd33c9fc7409285870b2843faf, type: 3}
 --- !u!61 &1630715143644579952
 BoxCollider2D:
   m_ObjectHideFlags: 0
