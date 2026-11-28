@@ -14,8 +14,38 @@ public class PlayerMovement : MonoBehaviour {
   private bool isMoving = false;
   private bool victoryTriggered;
   private Vector3Int currentCell;
+  private readonly Stack<BoardSnapshot> undoHistory = new Stack<BoardSnapshot>();
 
   public float MoveDuration => moveDuration;
+
+  private sealed class BoardSnapshot {
+    public Vector3 PlayerPosition;
+    public Vector3Int PlayerCell;
+    public bool VictoryTriggered;
+    public GameState GameState;
+    public readonly List<SnowBlockState> SnowBlocks = new List<SnowBlockState>();
+    public readonly List<PresentState> Presents = new List<PresentState>();
+    public readonly List<HoleState> Holes = new List<HoleState>();
+  }
+
+  private sealed class SnowBlockState {
+    public SnowBlock SnowBlock;
+    public Vector3 Position;
+    public int Density;
+    public bool Active;
+  }
+
+  private sealed class PresentState {
+    public PresentsLogic Present;
+    public Vector3 Position;
+    public bool Active;
+  }
+
+  private sealed class HoleState {
+    public HoleBehaviour Hole;
+    public bool Full;
+    public bool Active;
+  }
 
   private void Awake() {
     if (grid == null) {
@@ -39,34 +69,120 @@ public class PlayerMovement : MonoBehaviour {
 
   private void Update() {
     // Only process on move at a time.
-    if (!isMoving &&
-        (LevelManager.Instance == null || LevelManager.Instance.state != GameState.Victory)) {
-      Keyboard keyboard = Keyboard.current;
-      if (keyboard == null) {
-        return;
-      }
-
-      // Accomodate two different types of moving.
-      System.Func<KeyControl, bool> inputFunction;
-      if (isRepeatedMovement) {
-        // GetKey repeatedly fires.
-        inputFunction = key => key.isPressed;
-      } else {
-        // GetKeyDown fires once per keypress
-        inputFunction = key => key.wasPressedThisFrame;
-      }
-
-      // If the input function is active, move in the appropriate direction.
-      if (inputFunction(keyboard.upArrowKey) || inputFunction(keyboard.wKey)) {
-        StartCoroutine(Move(Vector3Int.up));
-      } else if (inputFunction(keyboard.downArrowKey) || inputFunction(keyboard.sKey)) {
-        StartCoroutine(Move(Vector3Int.down));
-      } else if (inputFunction(keyboard.leftArrowKey) || inputFunction(keyboard.aKey)) {
-        StartCoroutine(Move(Vector3Int.left));
-      } else if (inputFunction(keyboard.rightArrowKey) || inputFunction(keyboard.dKey)) {
-        StartCoroutine(Move(Vector3Int.right));
-      }
+    if (isMoving) {
+      return;
     }
+
+    if (LevelManager.Instance != null && LevelManager.Instance.state == GameState.Victory) {
+      return;
+    }
+
+    Keyboard keyboard = Keyboard.current;
+    if (keyboard == null) {
+      return;
+    }
+
+    if (keyboard.zKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame) {
+      UndoMove();
+      return;
+    }
+
+    // Accomodate two different types of moving.
+    System.Func<KeyControl, bool> inputFunction;
+    if (isRepeatedMovement) {
+      // GetKey repeatedly fires.
+      inputFunction = key => key.isPressed;
+    } else {
+      // GetKeyDown fires once per keypress
+      inputFunction = key => key.wasPressedThisFrame;
+    }
+
+    // If the input function is active, move in the appropriate direction.
+    if (inputFunction(keyboard.upArrowKey) || inputFunction(keyboard.wKey)) {
+      StartCoroutine(Move(Vector3Int.up));
+    } else if (inputFunction(keyboard.downArrowKey) || inputFunction(keyboard.sKey)) {
+      StartCoroutine(Move(Vector3Int.down));
+    } else if (inputFunction(keyboard.leftArrowKey) || inputFunction(keyboard.aKey)) {
+      StartCoroutine(Move(Vector3Int.left));
+    } else if (inputFunction(keyboard.rightArrowKey) || inputFunction(keyboard.dKey)) {
+      StartCoroutine(Move(Vector3Int.right));
+    }
+  }
+
+  private BoardSnapshot CaptureBoard() {
+    BoardSnapshot snapshot = new BoardSnapshot {
+      PlayerPosition = transform.position,
+      PlayerCell = currentCell,
+      VictoryTriggered = victoryTriggered,
+      GameState = LevelManager.Instance != null
+        ? LevelManager.Instance.state
+        : GameState.PlayerToMove
+    };
+
+    foreach (SnowBlock snowBlock in FindObjectsByType<SnowBlock>(FindObjectsInactive.Include)) {
+      snapshot.SnowBlocks.Add(new SnowBlockState {
+        SnowBlock = snowBlock,
+        Position = snowBlock.transform.position,
+        Density = snowBlock.snowDensity,
+        Active = snowBlock.gameObject.activeSelf
+      });
+    }
+
+    foreach (PresentsLogic present in FindObjectsByType<PresentsLogic>(FindObjectsInactive.Include)) {
+      snapshot.Presents.Add(new PresentState {
+        Present = present,
+        Position = present.transform.position,
+        Active = present.gameObject.activeSelf
+      });
+    }
+
+    foreach (HoleBehaviour hole in FindObjectsByType<HoleBehaviour>(FindObjectsInactive.Include)) {
+      snapshot.Holes.Add(new HoleState {
+        Hole = hole,
+        Full = hole.full,
+        Active = hole.gameObject.activeSelf
+      });
+    }
+
+    return snapshot;
+  }
+
+  private void UndoMove() {
+    if (undoHistory.Count == 0) {
+      return;
+    }
+
+    BoardSnapshot snapshot = undoHistory.Pop();
+    foreach (HoleState holeState in snapshot.Holes) {
+      if (holeState.Hole.full && !holeState.Full) {
+        holeState.Hole.UndoFill();
+      }
+
+      holeState.Hole.full = holeState.Full;
+      holeState.Hole.gameObject.SetActive(holeState.Active);
+    }
+
+    foreach (SnowBlockState snowBlockState in snapshot.SnowBlocks) {
+      SnowBlock snowBlock = snowBlockState.SnowBlock;
+      snowBlock.transform.position = snowBlockState.Position;
+      snowBlock.RestoreDensity(snowBlockState.Density);
+      snowBlock.gameObject.SetActive(snowBlockState.Active);
+    }
+
+    foreach (PresentState presentState in snapshot.Presents) {
+      presentState.Present.transform.position = presentState.Position;
+      presentState.Present.gameObject.SetActive(presentState.Active);
+    }
+
+    transform.position = snapshot.PlayerPosition;
+    currentCell = snapshot.PlayerCell;
+    victoryTriggered = snapshot.VictoryTriggered;
+
+    if (LevelManager.Instance != null) {
+      LevelManager.Instance.UpdateLevelState(snapshot.GameState);
+    }
+
+    CheckForVictory();
   }
 
   // Smooth movement between grid positions.
@@ -156,6 +272,7 @@ public class PlayerMovement : MonoBehaviour {
       }
     }
 
+    BoardSnapshot previousBoard = CaptureBoard();
     Vector3 startPosition = transform.position;
     Vector3 endPosition = grid.GetCellCenterWorld(destinationCell);
 
@@ -208,6 +325,7 @@ public class PlayerMovement : MonoBehaviour {
     }
 
     isMoving = false;
+    undoHistory.Push(previousBoard);
     CheckForVictory();
   }
 
