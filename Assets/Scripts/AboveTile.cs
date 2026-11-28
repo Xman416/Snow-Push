@@ -1,16 +1,12 @@
+using System;
 using UnityEngine;
 
-public class AboveTile : MonoBehaviour
+public abstract class AboveTile : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    public abstract int isPushed();
+    public abstract Enum tileType();
+    public abstract bool pushable();
+    public abstract bool adjacent();
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+
 }
