@@ -402,7 +402,6 @@ public class PlayerMovement : MonoBehaviour {
     foreach (Collider2D hit in colliders) {
       if (hit.transform == transform || hit.transform.IsChildOf(transform) ||
           hit.GetComponentInParent<FlagLogic>() != null ||
-          hit.GetComponentInParent<Flags>() != null ||
           (ignoredTile != null && hit.GetComponentInParent<AboveTile>() == ignoredTile) ||
           (ignoredHole != null && hit.GetComponentInParent<HoleBehaviour>() == ignoredHole)) {
         continue;

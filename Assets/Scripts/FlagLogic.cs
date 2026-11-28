@@ -4,9 +4,13 @@ public class FlagLogic : MonoBehaviour
 {
     [SerializeField] private GiftColour flagColour;
     [SerializeField] private Grid grid;
+    [SerializeField] private Sprite[] sprites;
+    private SpriteRenderer spriteRenderer;
 
     private void Awake()
     {
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        UpdateSprite();
         if (grid == null)
         {
             grid = FindAnyObjectByType<Grid>();
@@ -25,5 +29,15 @@ public class FlagLogic : MonoBehaviour
     public bool MatchesColour(GiftColour presentColour)
     {
         return flagColour == presentColour;
+    }
+    private void UpdateSprite()
+    {
+        if (spriteRenderer == null || sprites == null || sprites.Length == 0)
+            return;
+
+        if ((int) flagColour >= 0 && (int) flagColour <= 4)
+        {
+            spriteRenderer.sprite = sprites[(int) flagColour];
+        }
     }
 }
